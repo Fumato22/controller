@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Robot BLE Controller</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --success-hover: #059669;
+            --text-color: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: var(--panel-bg);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 24px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 20px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 9999px;
+            font-size: 14px;
+            font-weight: bold;
+            background-color: #475569;
+            margin-bottom: 25px;
+            transition: all 0.3s ease;
+        }
+
+        .status-badge.connected {
+            background-color: var(--success);
+        }
+
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 15px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-connect {
+            background-color: var(--primary);
+            width: 100%;
+            margin-bottom: 30px;
+            font-size: 18px;
+        }
+
+        .btn-connect:hover { background-color: var(--primary-hover); }
+
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 80px);
+            grid-template-rows: repeat(3, 80px);
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .btn-dir {
+            background-color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .btn-dir:hover { background-color: #475569; }
+        .btn-dir:active { background-color: var(--primary); }
+
+        .up { grid-column: 2; grid-row: 1; border-radius: 15px 15px 5px 5px; }
+        .left { grid-column: 1; grid-row: 2; border-radius: 15px 5px 5px 15px; }
+        .right { grid-column: 3; grid-row: 2; border-radius: 5px 15px 15px 5px; }
+        .down { grid-column: 2; grid-row: 3; border-radius: 5px 5px 15px 15px; }
+
+        .action-pad {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 20px 10px;
+            font-size: 18px;
+        }
+
+        .btn-grab { background-color: var(--danger); }
+        .btn-grab:hover { background-color: var(--danger-hover); }
+        
+        .btn-drop { background-color: var(--success); }
+        .btn-drop:hover { background-color: var(--success-hover); }
+
+        /* Mode Switch Buttons */
+        .mode-switch-pad {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+
+        .btn-mode {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+        }
+
+        .btn-auto { background-color: var(--success); }
+        .btn-manual { background-color: var(--primary); }
+
+        /* PID Tuning UI */
+        .pid-panel {
+            background-color: #334155;
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 25px;
+        }
+        
+        .pid-panel h3 {
+            margin-top: 0;
+            font-size: 18px;
+            color: var(--primary);
+            margin-bottom: 15px;
+        }
+
+        .pid-inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .pid-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .pid-group label {
+            font-weight: bold;
+            width: 45px;
+            text-align: left;
+        }
+
+        .pid-group input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            background: #1e293b;
+            color: white;
+            font-size: 16px;
+        }
+
+        .btn-tune {
+            background-color: var(--success);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-tune:active {
+            transform: scale(0.95);
+        }
+
+        /* Mode Banner */
+        .mode-banner {
+            font-size: 20px;
+            font-weight: bold;
+            padding: 15px;
+            background: #475569;
+            color: #fff;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+        
+        body.auto-mode-on {
+            background-color: #064e3b; /* Nền xanh lá thẫm khi bật Auto */
+        }
+
+        body.auto-mode-on .mode-banner {
+            background: #10b981;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.8);
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        /* Disable user text selection on buttons to prevent accidental highlight on mobile */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>ESP32 Robot Controller</h1>
+        <div class="mode-banner" id="modeText">🕹️ CHẾ ĐỘ THỦ CÔNG</div>
+        <div id="status" class="status-badge">Trạng thái: Chưa kết nối</div>
+
+        <button id="connectBtn" class="btn btn-connect">Kết nối Bluetooth</button>
+
+        <!-- Mode Switch Pad -->
+        <div class="mode-switch-pad">
+            <button class="btn btn-mode btn-auto" onclick="sendText('AUTO')">Bật AUTO</button>
+            <button class="btn btn-mode btn-manual" onclick="sendText('MANUAL')">Chế độ TAY</button>
+        </div>
+
+        <!-- D-Pad (Di chuyển) -->
+        <div class="d-pad">
+            <button class="btn btn-dir up" data-btn="5" oncontextmenu="return false;" onmousedown="sendCmd('5', true)" onmouseup="sendCmd('5', false)" onmouseleave="sendCmd('5', false)" ontouchstart="sendCmd('5', true); event.preventDefault();" ontouchend="sendCmd('5', false); event.preventDefault();" ontouchcancel="sendCmd('5', false); event.preventDefault();">▲</button>
+            <button class="btn btn-dir left" data-btn="7" oncontextmenu="return false;" onmousedown="sendCmd('7', true)" onmouseup="sendCmd('7', false)" onmouseleave="sendCmd('7', false)" ontouchstart="sendCmd('7', true); event.preventDefault();" ontouchend="sendCmd('7', false); event.preventDefault();" ontouchcancel="sendCmd('7', false); event.preventDefault();">◀</button>
+            <button class="btn btn-dir right" data-btn="8" oncontextmenu="return false;" onmousedown="sendCmd('8', true)" onmouseup="sendCmd('8', false)" onmouseleave="sendCmd('8', false)" ontouchstart="sendCmd('8', true); event.preventDefault();" ontouchend="sendCmd('8', false); event.preventDefault();" ontouchcancel="sendCmd('8', false); event.preventDefault();">▶</button>
+            <button class="btn btn-dir down" data-btn="6" oncontextmenu="return false;" onmousedown="sendCmd('6', true)" onmouseup="sendCmd('6', false)" onmouseleave="sendCmd('6', false)" ontouchstart="sendCmd('6', true); event.preventDefault();" ontouchend="sendCmd('6', false); event.preventDefault();" ontouchcancel="sendCmd('6', false); event.preventDefault();">▼</button>
+        </div>
+
+        <!-- Action Pad (Gắp / Thả) -->
+        <div class="action-pad">
+            <button class="btn btn-action btn-grab" data-btn="1" oncontextmenu="return false;" onmousedown="sendCmd('1', true)" onmouseup="sendCmd('1', false)" onmouseleave="sendCmd('1', false)" ontouchstart="sendCmd('1', true); event.preventDefault();" ontouchend="sendCmd('1', false); event.preventDefault();" ontouchcancel="sendCmd('1', false); event.preventDefault();">Gắp (Grab)</button>
+            <button class="btn btn-action btn-drop" data-btn="2" oncontextmenu="return false;" onmousedown="sendCmd('2', true)" onmouseup="sendCmd('2', false)" onmouseleave="sendCmd('2', false)" ontouchstart="sendCmd('2', true); event.preventDefault();" ontouchend="sendCmd('2', false); event.preventDefault();" ontouchcancel="sendCmd('2', false); event.preventDefault();">Thả (Drop)</button>
+        </div>
+
+        <!-- PID Tuning -->
+        <div class="pid-panel">
+            <h3>Cấu hình PID Trực Tiếp</h3>
+            <div class="pid-inputs">
+                <div class="pid-group">
+                    <label>Kp:</label>
+                    <input type="number" id="inpKp" step="0.1" value="15.0">
+                    <button class="btn-tune" onclick="sendPID('P', 'inpKp')">Lưu Kp</button>
+                </div>
+                <div class="pid-group">
+                    <label>Ki:</label>
+                    <input type="number" id="inpKi" step="0.1" value="0.0">
+                    <button class="btn-tune" onclick="sendPID('I', 'inpKi')">Lưu Ki</button>
+                </div>
+                <div class="pid-group">
+                    <label>Kd:</label>
+                    <input type="number" id="inpKd" step="0.1" value="10.0">
+                    <button class="btn-tune" onclick="sendPID('D', 'inpKd')">Lưu Kd</button>
+                </div>
+                <div class="pid-group">
+                    <label>Spd:</label>
+                    <input type="number" id="inpSpd" step="1" value="150">
+                    <button class="btn-tune" onclick="sendPID('B', 'inpSpd')">Lưu Spd</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // UUIDs tương ứng với cấu hình trong ble_manager.cpp
+        const UART_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+        const UART_RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+        const UART_TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+        let bleDevice;
+        let gattServer;
+        let rxCharacteristic;
+        let txCharacteristic;
+        let commandBuf = "";
+
+        const connectBtn = document.getElementById('connectBtn');
+        const statusBadge = document.getElementById('status');
+
+        connectBtn.addEventListener('click', async () => {
+            if (bleDevice && bleDevice.gatt.connected) {
+                bleDevice.gatt.disconnect();
+                return;
+            }
+
+            try {
+                statusBadge.innerText = 'Đang tìm thiết bị...';
+                
+                bleDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ namePrefix: 'ESP32' }], // Có thể đổi thành name: 'ESP32_Robot'
+                    optionalServices: [UART_SERVICE_UUID]
+                });
+
+                bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+                statusBadge.innerText = 'Đang kết nối...';
+                gattServer = await bleDevice.gatt.connect();
+
+                const service = await gattServer.getPrimaryService(UART_SERVICE_UUID);
+                rxCharacteristic = await service.getCharacteristic(UART_RX_CHAR_UUID);
+                txCharacteristic = await service.getCharacteristic(UART_TX_CHAR_UUID);
+                
+                await txCharacteristic.startNotifications();
+                txCharacteristic.addEventListener('characteristicvaluechanged', handleNotifications);
+
+                statusBadge.innerText = 'Đã kết nối';
+                statusBadge.classList.add('connected');
+                connectBtn.innerText = 'Ngắt kết nối';
+                connectBtn.style.backgroundColor = '#ef4444'; // Red
+
+            } catch (error) {
+                console.error('BLE Connection error:', error);
+                statusBadge.innerText = 'Lỗi kết nối';
+                setTimeout(() => {
+                    statusBadge.innerText = 'Chưa kết nối';
+                }, 2000);
+            }
+        });
+
+        function onDisconnected() {
+            statusBadge.innerText = 'Chưa kết nối';
+            statusBadge.classList.remove('connected');
+            connectBtn.innerText = 'Kết nối Bluetooth';
+            connectBtn.style.backgroundColor = 'var(--primary)';
+            rxCharacteristic = null;
+            txCharacteristic = null;
+            document.body.classList.remove('auto-mode-on');
+            document.getElementById('modeText').innerText = "🕹️ CHẾ ĐỘ THỦ CÔNG";
+        }
+
+        // Xử lý thông báo từ ESP32 gửi lên
+        function handleNotifications(event) {
+            const value = event.target.value;
+            const decoder = new TextDecoder('utf-8');
+            commandBuf += decoder.decode(value);
+
+            let lines = commandBuf.split('\n');
+            commandBuf = lines.pop(); // Giữ lại phần chưa có ký tự \n
+
+            for (let line of lines) {
+                line = line.trim();
+                if (line === "MODE:AUTO") {
+                    document.body.classList.add('auto-mode-on');
+                    document.getElementById('modeText').innerText = "🤖 CHẾ ĐỘ AUTO (DÒ LINE)";
+                } else if (line === "MODE:MANUAL") {
+                    document.body.classList.remove('auto-mode-on');
+                    document.getElementById('modeText').innerText = "🕹️ CHẾ ĐỘ THỦ CÔNG";
+                }
+            }
+        }
+
+        // Gửi lệnh theo chuẩn Adafruit Bluefruit LE Connect (!Bxy)
+        // x = Nút (1-8), y = 1 (Nhấn), 0 (Nhả)
+        function sendCmd(btnNum, isPressed) {
+            if (!rxCharacteristic) return;
+
+            const state = isPressed ? '1' : '0';
+            const cmdString = `!B${btnNum}${state}`;
+            
+            // Chuyển chuỗi thành mảng byte
+            const encoder = new TextEncoder();
+            const data = encoder.encode(cmdString);
+
+            // Gửi qua BLE
+            rxCharacteristic.writeValueWithoutResponse(data)
+                .catch(err => console.error('Lỗi gửi lệnh:', err));
+        }
+
+        // Gửi thông số PID (Kp, Ki, Kd)
+        function sendPID(type, inputId) {
+            if (!rxCharacteristic) {
+                alert("Vui lòng kết nối Bluetooth với xe trước khi lưu PID!");
+                return;
+            }
+            const val = document.getElementById(inputId).value;
+            const cmdString = `${type}${val}`;
+            
+            const encoder = new TextEncoder();
+            const data = encoder.encode(cmdString);
+            
+            rxCharacteristic.writeValueWithoutResponse(data)
+                .then(() => {
+                    const btn = document.querySelector(`button[onclick="sendPID('${type}', '${inputId}')"]`);
+                    const oldText = btn.innerText;
+                    btn.innerText = "Đã lưu!";
+                    btn.style.backgroundColor = "#2563eb"; // Blue
+                    setTimeout(() => {
+                        btn.innerText = oldText;
+                        btn.style.backgroundColor = "var(--success)";
+                    }, 1000);
+                })
+                .catch(err => console.error('Lỗi gửi lệnh PID:', err));
+        }
+
+        // Gửi lệnh văn bản thuần (dùng cho Mode Switch)
+        function sendText(text) {
+            if (!rxCharacteristic) {
+                alert("Vui lòng kết nối Bluetooth trước!");
+                return;
+            }
+            const encoder = new TextEncoder();
+            const data = encoder.encode(text);
+            rxCharacteristic.writeValueWithoutResponse(data)
+                .catch(err => console.error('Lỗi gửi lệnh text:', err));
+        }
+
+        // Bắt thêm sự kiện bàn phím máy tính để điều khiển dễ hơn
+        const keyMap = {
+            'ArrowUp': '5', 'w': '5', 'W': '5',
+            'ArrowDown': '6', 's': '6', 'S': '6',
+            'ArrowLeft': '7', 'a': '7', 'A': '7',
+            'ArrowRight': '8', 'd': '8', 'D': '8',
+            ' ': '1', // Phím Space để Gắp
+            'Enter': '2' // Phím Enter để Thả
+        };
+
+        let pressedKeys = {};
+
+        window.addEventListener('keydown', (e) => {
+            const btn = keyMap[e.key];
+            if (btn && !pressedKeys[e.key]) {
+                pressedKeys[e.key] = true;
+                sendCmd(btn, true);
+                const btnEl = document.querySelector(`[data-btn="${btn}"]`);
+                if (btnEl) btnEl.style.transform = 'scale(0.9)';
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const btn = keyMap[e.key];
+            if (btn) {
+                pressedKeys[e.key] = false;
+                sendCmd(btn, false);
+                const btnEl = document.querySelector(`[data-btn="${btn}"]`);
+                if (btnEl) btnEl.style.transform = '';
+            }
+        });
+    </script>
+</body>
+</html>
